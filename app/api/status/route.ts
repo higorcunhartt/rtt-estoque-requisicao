@@ -1,5 +1,6 @@
 import { handle, json } from "@/lib/server/http";
 import { requireUser } from "@/lib/server/session";
+import { sourceConfigured } from "@/lib/refresh";
 import { readStatus } from "@/lib/store";
 
 export const GET = handle(async (req: Request) => {
@@ -8,8 +9,8 @@ export const GET = handle(async (req: Request) => {
   return json({
     ...status,
     config: {
-      sistema: !!process.env.SOURCE_URL,
-      agenda: process.env.SCHEDULE_LABEL || "07:00, 12:00 e 17:00 (seg a sáb)",
+      sistema: sourceConfigured(),
+      agenda: process.env.SCHEDULE_LABEL || "08:00 e 13:00 (todos os dias)",
     },
   });
 });

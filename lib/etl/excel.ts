@@ -44,70 +44,74 @@ export function janelaMeses(base: string, n = 22): string[] {
   return out.reverse();
 }
 
+/**
+ * Colunas esperadas de cada tabela, nesta ordem. A mesma ordem vale para o Excel e para as consultas JSON do n8n:
+ * em ambos os casos o ETL recebe linhas como arrays e lê as células pela posição.
+ */
+export const COLUNAS = {
+  /** GrupoDeProdutos (consulta sbm) */
+  grp: ["BM_GRUPO", "BM_DESC", "BM_XMVEST"],
+  /** CadastroProdutos (consulta sb1) */
+  cad: ["B1_COD", "B1_DESC", "B1_TIPO", "B1_UM", "B1_GRUPO", "B1_MSBLQL", "BM_XMVEST"],
+  /** CustoEstoque (consulta sb2) */
+  cus: ["B2_FILIAL", "B2_LOCAL", "ARMAZEM", "B2_COD", "B2_QATU", "B2_VATU1", "B2_CM1"],
+  /** SCs (consulta sc1) */
+  sc: [
+    "C1_FILIAL", "C1_NUM", "C1_EMISSAO", "C1_ITEM", "C1_PRODUTO", "C1_DATPRF", "C1_LOCAL", "C1_CC", "NOME_CENTRO_CUSTO",
+    "C1_ITEMCTA", "NOME_PROJETO", "NOME_SOLICITANTE", "C1_PEDIDO", "C1_RESIDUO", "C1_APROV", "QTD_PENDENTE_RESIDUADA",
+    "SITUACAO", "FINALIDADE_", "MODALIDADE", "DEMANDA",
+  ],
+  /** Pedidos emitidos (consulta sc7) */
+  ped: [
+    "filial", "dt_emissao", "numero_pc", "cod_fornece", "razao_social", "cnpj", "item", "produto", "quantidade", "prc_unitario",
+    "dt_entrega", "armazem", "nome_projeto", "loja", "fil_fat_ent", "qtd_entregue", "resid_elim", "controle_ap",
+  ],
+  /** Mapa de pedido de compra / NFs (consulta sd1) */
+  mapa: ["FILIAL_ENTREGA", "PC NUM", "ITEM_NUM_NO_PEDIDO", "ITEM_COD_PRD", "DT EMISSAO PC", "NF", "NF_DT_DIGITACAO", "NF_ITM_QTD"],
+  /** Locais de entrega (consulta zzf) */
+  zzf: ["ZZF_REF", "ZZF_FILRES", "ZZF_CNPJ", "ZZF_LOCENT", "ZZF_DESCLE", "ZZF_PROJET", "ZZF_CC", "ZZF_OBSENT", "ZZF_CEP"],
+} as const;
+
+/** Tabelas já lidas: cada linha é um array de células na ordem de COLUNAS. */
+export type Tabelas = { -readonly [K in keyof typeof COLUNAS]: Cel[][] };
+
+/** Excel -> SpecDados. Lê as abas e entrega as tabelas ao ETL comum. */
 export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecDados {
   const log = opts.progresso ?? (() => {});
-
-  // ---------- Estoque
   log("Lendo BaseDadosEstoque...");
-  const tGrp = lerTabela(files.estoque, { aba: "GrupoDeProdutos", colunas: ["BM_GRUPO", "BM_DESC", "BM_XMVEST"] });
-  const tCad = lerTabela(files.estoque, {
-    aba: "CadastroProdutos",
-    colunas: ["B1_COD", "B1_DESC", "B1_TIPO", "B1_UM", "B1_GRUPO", "B1_MSBLQL", "BM_XMVEST"],
-  });
-  const tCus = lerTabela(files.estoque, {
-    aba: "CustoEstoque-MovIntegracaoERP",
-    colunas: ["B2_FILIAL", "B2_LOCAL", "ARMAZEM", "B2_COD", "B2_QATU", "B2_VATU1", "B2_CM1"],
-  });
-  const grupos = tGrp.linhas
+  const grp = lerTabela(files.estoque, { aba: "GrupoDeProdutos", colunas: [...COLUNAS.grp] }).linhas;
+  const cad = lerTabela(files.estoque, { aba: "CadastroProdutos", colunas: [...COLUNAS.cad] }).linhas;
+  const cus = lerTabela(files.estoque, { aba: "CustoEstoque-MovIntegracaoERP", colunas: [...COLUNAS.cus] }).linhas;
+  log("Lendo BASE DE SCs...");
+  const sc = lerTabela(files.scs, { aba: "RTT_SC1010", ancora: "C1_FILIAL", colunas: [...COLUNAS.sc] }).linhas;
+  log("Lendo PEDIDOS EMITIDOS...");
+  const ped = lerTabela(files.pedidos, { aba: "Plan1", ancora: "filial", colunas: [...COLUNAS.ped] }).linhas;
+  log("Lendo MAPA_PEDIDO_COMPRA...");
+  const mapa = lerTabela(files.mapa, { aba: "sheet1", colunas: [...COLUNAS.mapa] }).linhas;
+  const zzf = lerTabela(files.zzf, { colunas: [...COLUNAS.zzf] }).linhas;
+  return tabelasToSpec({ grp, cad, cus, sc, ped, mapa, zzf }, opts);
+}
+
+/** ETL comum (Excel e consultas): tabelas -> SpecDados. */
+export function tabelasToSpec(t: Tabelas, opts: OpcoesExcel = {}): SpecDados {
+  const log = opts.progresso ?? (() => {});
+
+  const grupos = t.grp
     .filter((r) => s(r[0]))
     .map((r) => ({ grupo: s(r[0]), descricao: s(r[1]), movimenta_estoque: (s(r[2]) === "S" ? "S" : "N") as "S" | "N" }));
   const gMov = new Map(grupos.map((g) => [g.grupo, g.movimenta_estoque === "S"]));
 
-  // ---------- SCs
-  log("Lendo BASE DE SCs...");
-  const tSc = lerTabela(files.scs, {
-    aba: "RTT_SC1010",
-    ancora: "C1_FILIAL",
-    colunas: [
-      "C1_FILIAL", "C1_NUM", "C1_EMISSAO", "C1_ITEM", "C1_PRODUTO", "C1_DATPRF", "C1_LOCAL", "C1_CC", "NOME_CENTRO_CUSTO",
-      "C1_ITEMCTA", "NOME_PROJETO", "NOME_SOLICITANTE", "C1_PEDIDO", "C1_RESIDUO", "C1_APROV", "QTD_PENDENTE_RESIDUADA",
-      "SITUACAO", "FINALIDADE_", "MODALIDADE", "DEMANDA",
-    ],
-  });
   const SC = { fil: 0, num: 1, emi: 2, item: 3, prod: 4, prf: 5, loc: 6, cc: 7, ncc: 8, prj: 9, nprj: 10, sol: 11, ped: 12, res: 13, apr: 14, pend: 15, sit: 16, fin: 17, mod: 18, dem: 19 };
-
-  // ---------- Pedidos
-  log("Lendo PEDIDOS EMITIDOS...");
-  const tPed = lerTabela(files.pedidos, {
-    aba: "Plan1",
-    ancora: "filial",
-    colunas: [
-      "filial", "dt_emissao", "numero_pc", "cod_fornece", "razao_social", "cnpj", "item", "produto", "quantidade", "prc_unitario",
-      "dt_entrega", "armazem", "nome_projeto", "loja", "fil_fat_ent", "qtd_entregue", "resid_elim", "controle_ap",
-    ],
-  });
   const PD = { fil: 0, emi: 1, pc: 2, forn: 3, razao: 4, cnpj: 5, item: 6, prod: 7, qtd: 8, preco: 9, ent: 10, arm: 11, nprj: 12, loja: 13, filEnt: 14, entregue: 15, res: 16, ctl: 17 };
-  const ped = tPed.linhas.filter((r) => s(r[PD.fil]));
-
-  // ---------- Mapa
-  log("Lendo MAPA_PEDIDO_COMPRA...");
-  const tMap = lerTabela(files.mapa, {
-    aba: "sheet1",
-    colunas: ["FILIAL_ENTREGA", "PC NUM", "ITEM_NUM_NO_PEDIDO", "ITEM_COD_PRD", "DT EMISSAO PC", "NF", "NF_DT_DIGITACAO", "NF_ITM_QTD"],
-  });
+  const ped = t.ped.filter((r) => s(r[PD.fil]));
   const MP = { fil: 0, pc: 1, item: 2, prod: 3, emi: 4, nf: 5, dig: 6, qtd: 7 };
-
-  // ---------- ZZF
-  const tZzf = lerTabela(files.zzf, {
-    colunas: ["ZZF_REF", "ZZF_FILRES", "ZZF_CNPJ", "ZZF_LOCENT", "ZZF_DESCLE", "ZZF_PROJET", "ZZF_CC", "ZZF_OBSENT", "ZZF_CEP"],
-  });
 
   // ---------- Data-base e janela
   let base = opts.base;
   if (!base) {
     let mx = "";
     for (const r of ped) { const d = serialParaIso(r[PD.emi]); if (d && d > mx) mx = d; }
-    for (const r of tSc.linhas) { const d = serialParaIso(r[SC.emi]); if (d && d > mx) mx = d; }
+    for (const r of t.sc) { const d = serialParaIso(r[SC.emi]); if (d && d > mx) mx = d; }
     base = mx;
   }
   const meses = janelaMeses(base);
@@ -119,15 +123,15 @@ export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecD
   // ---------- Referências (para produtos bloqueados que ainda têm movimento)
   log("Montando produtos...");
   const referenciados = new Set<string>();
-  for (const r of tCus.linhas) referenciados.add(s(r[3]));
+  for (const r of t.cus) referenciados.add(s(r[3]));
   for (const r of ped) if (s(r[PD.ctl]) === "L") referenciados.add(s(r[PD.prod]));
-  for (const r of tSc.linhas) {
+  for (const r of t.sc) {
     if (s(r[SC.apr]) === "L" && !s(r[SC.ped]) && !s(r[SC.res]) && num(r[SC.pend]) > 1e-9) referenciados.add(s(r[SC.prod]));
   }
 
   const produtos: SpecProduto[] = [];
   const servicos: SpecServico[] = [];
-  for (const r of tCad.linhas) {
+  for (const r of t.cad) {
     const cod = s(r[0]);
     if (!cod) continue;
     const tipo = s(r[2]);
@@ -143,7 +147,7 @@ export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecD
   // ---------- Saldos e armazéns
   const saldos: SpecSaldo[] = [];
   const nomesArm = new Map<string, string>();
-  for (const r of tCus.linhas) {
+  for (const r of t.cus) {
     const f = s(r[0]), l = s(r[1]);
     if (!f || l === "0000") continue;
     const k = f + "|" + l;
@@ -156,7 +160,7 @@ export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecD
   // ---------- Recebimentos: aloca a quantidade entregue de cada item de pedido nas NFs do mapa
   log("Calculando recebimentos...");
   const mapaPorItem = new Map<string, number[]>(); // chave -> índices de linhas do mapa
-  const mapaRows = tMap.linhas;
+  const mapaRows = t.mapa;
   for (let i = 0; i < mapaRows.length; i++) {
     const r = mapaRows[i];
     const f = s(r[MP.fil]);
@@ -291,7 +295,7 @@ export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecD
   const ccs = new Map<string, SpecCentroCusto>();
   const freq = { fin: new Map<string, number>(), mod: new Map<string, number>(), dem: new Map<string, number>() };
   const inc = (m: Map<string, number>, v: string) => { if (v) m.set(v, (m.get(v) ?? 0) + 1); };
-  for (const r of tSc.linhas) {
+  for (const r of t.sc) {
     if (!s(r[SC.fil])) continue;
     inc(freq.fin, s(r[SC.fin])); inc(freq.mod, s(r[SC.mod])); inc(freq.dem, s(r[SC.dem]));
     if (s(r[SC.apr]) !== "L") continue;
@@ -322,7 +326,7 @@ export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecD
   const projetos: SpecProjeto[] = [...projNomes.entries()].map(([codigo, nome]) => ({ codigo, nome }));
   const ordFreq = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
 
-  const locais_entrega = tZzf.linhas
+  const locais_entrega = t.zzf
     .filter((r) => s(r[0]) || s(r[1]))
     .map((r) => ({
       ref: s(r[0]), filial: s(r[1]), cnpj: s(r[2]), local: sp(r[3]), descricao: sp(r[4]),

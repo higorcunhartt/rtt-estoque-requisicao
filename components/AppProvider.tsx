@@ -12,6 +12,7 @@ export interface StatusInfo {
   detalhe?: string;
   erro?: string;
   emAndamento?: boolean;
+  etapa?: string;
   config?: { sistema: boolean; agenda: string };
 }
 

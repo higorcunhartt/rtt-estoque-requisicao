@@ -14,8 +14,8 @@ Há três formas de atualizar, todas pelo botão **Atualizar** no topo da págin
 | Forma | Como funciona |
 |---|---|
 | **Excel** | Selecione os 5 arquivos `.xlsx`. O navegador os processa (Web Worker) e publica o resultado. |
-| **Sistema (Protheus)** | O botão chama `POST /api/atualizar`, que busca o JSON em `SOURCE_URL` (consulta do consultor). |
-| **Agendada** | `netlify/functions/agendada.mts` dispara a atualização às 07h, 12h e 17h (seg a sáb, horário de Brasília). |
+| **Sistema (Protheus)** | O botão chama `POST /api/atualizar`, que busca as 7 consultas do n8n (`SOURCE_BASE_URL`: `zzf`, `sbm`, `sb1`, `sb2`, `sc1`, `sc7`, `sd1`), recalcula e publica. Roda em função em segundo plano e o painel mostra a etapa. Se qualquer consulta falhar ou vier vazia, nada é publicado e os dados anteriores continuam valendo. |
+| **Agendada** | `netlify/functions/agendada.mts` dispara a mesma atualização às 08h e 13h (horário de Brasília, todos os dias), logo depois que o espelho do banco atualiza. O cron da Netlify é em UTC: `0 11,16 * * *`. |
 
 O fluxo n8n do consultor também pode **empurrar** os dados: `PUT /api/dados` com o JSON (ou gzip) e o cabeçalho `Authorization: Bearer <ADMIN_TOKEN>`.
 
@@ -48,7 +48,7 @@ Toda a aplicação exige login: **e-mail + senha + código de 6 dígitos enviado
 Mesmo padrão do sistema de inventário: o site é ligado a este repositório e **cada push na `main` publica automaticamente** (build `npm run build`, definido em `netlify.toml`). O CI em `.github/workflows/ci.yml` roda tipos, lint e build.
 
 - **Repositório privado:** `data/seed.json` contém dados internos da empresa.
-- **Variáveis** (Netlify → Site configuration → Environment variables): `DATABASE_URL`, `JWT_SECRET`, `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`MAIL_FROM` (login), `ADMIN_TOKEN`, `CRON_SECRET` e, quando o consultor entregar a consulta, `SOURCE_URL` (e `SOURCE_TOKEN`, se houver). Mudança de variável só vale no próximo deploy. Sem `ADMIN_TOKEN` nem `CRON_SECRET`, as gravações são recusadas em produção.
+- **Variáveis** (Netlify → Site configuration → Environment variables): `DATABASE_URL`, `JWT_SECRET`, `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`MAIL_FROM` (login), `ADMIN_TOKEN`, `CRON_SECRET` `SOURCE_BASE_URL` (endereço base das consultas do n8n; `SOURCE_TOKEN` se o n8n passar a exigir token). Mudança de variável só vale no próximo deploy. Sem `ADMIN_TOKEN` nem `CRON_SECRET`, as gravações por token de máquina são recusadas em produção; o botão Atualizar e o agendador não dependem deles (usam um token derivado do `JWT_SECRET`).
 - **Créditos:** cada deploy de produção consome créditos; junte mudanças em um push só e desligue deploys de preview e de branch (*Build & deploy → Continuous deployment*).
 - **Acesso ao site:** protegido pelo login com MFA descrito acima.
 

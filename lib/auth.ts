@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const eq = (a: string, b: string) => {
   const x = Buffer.from(a), y = Buffer.from(b);
@@ -17,4 +17,18 @@ export function authorized(req: Request): boolean {
   if (!admin && !cron) return process.env.NODE_ENV !== "production"; // em produção, sem token configurado, nega
   const t = tokenFrom(req);
   return !!t && ((!!admin && eq(t, admin)) || (!!cron && eq(t, cron)));
+}
+
+/**
+ * Token interno para o servidor chamar a própria função em segundo plano (botão Atualizar e agendador).
+ * Derivado do JWT_SECRET, que já é obrigatório: não exige configurar mais uma variável.
+ */
+export const internalToken = (): string =>
+  process.env.JWT_SECRET ? createHmac("sha256", process.env.JWT_SECRET).update("rtt-estoque:atualizar").digest("hex") : "";
+
+/** Aceita os tokens de máquina (ADMIN_TOKEN/CRON_SECRET) ou o token interno. */
+export function authorizedInternal(req: Request): boolean {
+  if (authorized(req)) return true;
+  const mine = internalToken(), t = tokenFrom(req);
+  return !!mine && !!t && eq(t, mine);
 }

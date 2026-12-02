@@ -43,6 +43,8 @@ export async function writeDatasetText(text: string): Promise<void> {
 export interface StatusFull extends Status {
   emAndamento?: boolean;
   iniciadoEm?: string;
+  /** Etapa atual, enquanto a atualização roda (ex.: "Buscando sc7…"). */
+  etapa?: string;
 }
 
 const SEED_STATUS: StatusFull = { atualizadoEm: "2026-11-03T06:00:00-03:00", origem: "seed", detalhe: "Dados iniciais do HTML original (base de 03/11/2026)" };

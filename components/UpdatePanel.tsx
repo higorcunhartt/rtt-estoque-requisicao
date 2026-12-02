@@ -55,6 +55,8 @@ export function UpdatePanel() {
         setBusy("");
         if (s.erro) setMsg({ ok: false, t: s.erro });
         else { setMsg({ ok: true, t: "Dados atualizados." }); await reloadData(); }
+      } else if (s?.emAndamento && s.etapa) {
+        setBusy(s.etapa);
       } else if (Date.now() - t0 > 16 * 60 * 1000) {
         if (poll.current) clearInterval(poll.current);
         setBusy("");
@@ -65,7 +67,7 @@ export function UpdatePanel() {
 
   const fromSystem = async () => {
     setMsg(null);
-    setBusy("Buscando os dados no sistema…");
+    setBusy("Iniciando a atualização no servidor…");
     try {
       const r = await triggerSystemRefresh();
       if (r.emAndamento) { setBusy("Atualização em andamento no servidor…"); watch(); return; }
@@ -117,7 +119,7 @@ export function UpdatePanel() {
           <dt>Origem</dt><dd>{status?.origem ? ORIGEM[status.origem] || status.origem : "—"}</dd>
           <dt>Atualização agendada</dt><dd>{cfg?.agenda || "—"}</dd>
         </dl>
-        {status?.emAndamento && <p className="pmiss">Há uma atualização em andamento no servidor.</p>}
+        {status?.emAndamento && <p className="pmiss"><span className="spin" /> Atualização em andamento no servidor{status.etapa ? `: ${status.etapa}` : "."}</p>}
         {status?.erro && <p className="scerr">Última tentativa falhou: {status.erro}</p>}
 
         {!isAdmin && <p className="pmiss">Só administradores e o gestor de suprimentos atualizam os dados. Você pode consultar normalmente.</p>}
@@ -125,8 +127,8 @@ export function UpdatePanel() {
         <h3>Atualizar do sistema</h3>
         <p className="note" style={{ margin: "0 0 8px" }}>
           {cfg?.sistema
-            ? "Busca agora os dados atuais do Protheus (consulta ao banco)."
-            : "A fonte do sistema ainda não está configurada (variável SOURCE_URL). Enquanto isso, use o Excel abaixo."}
+            ? "Busca agora as 7 consultas do Protheus (espelho do banco), recalcula tudo e publica para todos os usuários. Leva cerca de 1 minuto."
+            : "A fonte do sistema ainda não está configurada (variável SOURCE_BASE_URL). Enquanto isso, use o Excel abaixo."}
         </p>
         <button className="btn red" onClick={fromSystem} disabled={!!busy || !cfg?.sistema || !isAdmin}>Atualizar agora do sistema</button>
 

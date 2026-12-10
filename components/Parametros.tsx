@@ -122,7 +122,7 @@ export function Parametros() {
       )}
 
       <div className="filters">
-        <label className="fld grow"><span>Projeto <span className="note">(NOME_PROJETO)</span> <b className="reqmark" aria-hidden="true">*</b></span>
+        <label className="fld grow"><span>Projeto <b className="reqmark" aria-hidden="true">*</b></span>
           <select value={PJ} onChange={(e) => setPJ(e.target.value)} required aria-required="true">
             <option value="">Selecione o projeto</option>
             {model.PRJ.map((p) => <option key={p.c} value={p.c}>{p.n}</option>)}
@@ -216,7 +216,7 @@ export function Parametros() {
           <li>Consumo mensal: quantidade recebida (qtd_entregue) dos pedidos de compra aprovados, na filial de entrega + armazém, dividida pelo número de meses da janela. O mês é o da digitação da NF (mapa de pedidos); sem NF no mapa, a data de entrega prevista.</li>
           <li>Ponto de pedido = consumo médio diário × lead time + estoque de segurança. Estoque máximo = ponto de pedido + consumo médio diário × dias de cobertura. Posição = saldo do almoxarifado + disponível nos outros armazéns da filial + PCs e SCs aprovados em aberto (se a opção de abater estiver ligada).</li>
           <li>Estoque de segurança: dias de consumo (CMD × dias) ou estatístico (1,65 × desvio padrão mensal × √(lead time/30), nível de serviço de 95%). Dos outros armazéns, só conta o saldo acima do máximo deles, para não descobrir um armazém para cobrir outro.</li>
-          <li>Projeto obrigatório nos filtros: a tela mostra só os almoxarifados (filial + armazém) que aparecem nas SCs aprovadas do projeto escolhido (NOME_PROJETO).</li>
+          <li>Projeto obrigatório nos filtros: a tela mostra só os almoxarifados (filial + armazém) que aparecem nas SCs aprovadas do projeto escolhido.</li>
           <li>Somente documentos aprovados: SCs com C1_APROV = L e PCs com C7_CONAPRO = L. Saldo de outras filiais não entra.</li>
           <li>Situação “Acima do máximo”: saldo do almoxarifado maior que o estoque máximo calculado.</li>
           <li>Somente grupos que movimentam estoque (BM_XMVEST = S) e armazéns diferentes de 0000. Saldo considerado: B2_QATU, sem empenhos e reservas.</li>

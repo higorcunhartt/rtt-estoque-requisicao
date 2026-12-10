@@ -8,6 +8,12 @@ export const HF: [keyof CartHead, string, string][] = [
 ];
 
 export const isDireta = (v?: string) => /^direta$/i.test(v || "");
+export const isEmergencial = (v?: string) => /^emergencial$/i.test(v || "");
+/** Demanda emergencial ou modalidade direta: cada item da SC precisa de justificativa (C1_XJUSTIF). */
+export const exigeJust = (h: { dem?: string; mod?: string }) => isEmergencial(h.dem) || isDireta(h.mod);
+export const JUST_MIN = 15;
+/** Itens da SC sem a justificativa exigida (por exemplo, a demanda foi trocada depois de incluir o item). */
+export const itensSemJust = (cart: Cart) => (exigeJust(cart.head) ? cart.items.filter((z) => (z.just || "").trim().length < JUST_MIN) : []);
 
 export const padZ = (v: string) => {
   v = String(v || "").trim();
@@ -18,7 +24,10 @@ export const padZ = (v: string) => {
 export function resolveZ(m: Model, code: string, f: string): ZzfX | null {
   const L = m.zzfByCode.get(padZ(code));
   if (!L) return null;
-  return L.find((z) => z.f === f) || L[0];
+  const da = L.find((z) => z.f === f);
+  if (da) return da;
+  // Só os locais da filial informada valem; se a filial não tem nenhum cadastrado na ZZF, não trava a SC.
+  return m.ZZF.some((z) => z.f === f) ? null : L[0];
 }
 
 export function curZ(m: Model, cart: Cart, fallbackF: string): ZzfX | null {
@@ -64,10 +73,10 @@ export function headLabel(m: Model, cart: Cart, fallbackF: string, k: keyof Cart
 /** Campos do cabeçalho ainda não preenchidos: [chave, rótulo]. */
 export function headMissing(m: Model, cart: Cart, fallbackF: string): [keyof CartHead, string][] {
   const h = cart.head, miss: [keyof CartHead, string][] = [];
-  for (const [k, l, c] of HF) {
-    if (k === "local") { if (!curZ(m, cart, fallbackF)) miss.push([k, l + " (código ZZF)"]); continue; }
+  for (const [k, l] of HF) {
+    if (k === "local") { if (!curZ(m, cart, fallbackF)) miss.push([k, l]); continue; }
     if (k === "forn") { if (isDireta(h.mod) && !m.fornBy.has(h.forn || "")) miss.push([k, l + " (modalidade Direta)"]); continue; }
-    if (!h[k]) miss.push([k, l + " (" + c + ")"]);
+    if (!h[k]) miss.push([k, l]);
   }
   return miss;
 }

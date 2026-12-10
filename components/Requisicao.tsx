@@ -10,7 +10,7 @@ import { HeadForm, Lab } from "./HeadForm";
 import { almLabel, calc, esLabel, memo, policyText, type Calc, type Model } from "@/lib/calc";
 import type { CartItem } from "@/lib/cart";
 import { brl2, dbr, fmt, fmt0, isoDate, mes } from "@/lib/format";
-import { headMissing } from "@/lib/sc";
+import { exigeJust, headMissing, isDireta, isEmergencial, JUST_MIN } from "@/lib/sc";
 
 interface ItState { preco: string; xobs2: string; just: string }
 
@@ -145,12 +145,14 @@ function Inner({ model }: { model: Model }) {
     return true;
   };
 
+  const needJust = exigeJust(cart.head);
+  const justMotivo = needJust ? (isEmergencial(cart.head.dem) && isDireta(cart.head.mod) ? "demanda emergencial e modalidade direta" : isEmergencial(cart.head.dem) ? "demanda emergencial" : "modalidade direta") : "";
   const special = !!x && q > 0 && q > x.prev;
   const exc = special && x ? q - x.prev : 0;
 
   const addMaterial = () => {
     if (!A || !P || !x || !row) return;
-    const extra: [string, string][] = special && it.just.trim().length < 15 ? [["just", "Justificativa para aprovação especial (mínimo 15 caracteres)"]] : [];
+    const extra: [string, string][] = (special || needJust) && it.just.trim().length < JUST_MIN ? [["just", `Justificativa (mínimo ${JUST_MIN} caracteres)`]] : [];
     if (!validateItem(extra)) return;
     const pcs = (D.pcs[P.i] || []).filter((p) => p[0] === A.f && p[1] === A.l);
     const scsSame = (D.scs[P.i] || []).filter((s) => s[0] === A.f && s[1] === A.l);
@@ -160,15 +162,15 @@ function Inner({ model }: { model: Model }) {
       es: x.es, pp: x.pp, mx: x.mx, pos: x.pos, esL: esLabel(S), trig: S.trig, memo: memo(x, S), saldo: row.saldo, othSaldo: x.othSaldo, othDisp: x.othDisp,
       othList: x.oth.map((o) => [o.a.l, o.saldo, o.need, o.disp]), pc: x.pc, sc: x.sc, prev: x.prev, special, exc, cobAt: x.cobAt, lt: x.lt.d, ltsrc: x.lt.src,
       pcList: pcs.map((p) => [p[2], p[3], p[4], p[5]]), scList: scsSame.map((s) => [s[2], s[3], s[4], s[5]]), otherF: otherFsum,
-      local: cart.head.local || "", preco: parseFloat(it.preco), xobs2: it.xobs2.trim(), just: special ? it.just.trim() : "",
+      local: cart.head.local || "", preco: parseFloat(it.preco), xobs2: it.xobs2.trim(), just: special || needJust ? it.just.trim() : "",
     };
     addToCart(snap, `Item incluído (${cart.items.length + 1} na SC). Escolha o próximo produto.`, "Item atualizado.");
   };
   const addService = () => {
     if (!SP || !R.f) return;
-    if (!validateItem([])) return;
+    if (!validateItem(needJust && it.just.trim().length < JUST_MIN ? [["just", `Justificativa (mínimo ${JUST_MIN} caracteres)`]] : [])) return;
     const snap: CartItem = {
-      key: mkey, srv: true, f: R.f, l: "—", an: "", sp: SP.i, c: SP.c, d: SP.d, u: SP.u, q, need: R.d, local: cart.head.local || "", preco: parseFloat(it.preco), xobs2: it.xobs2.trim(), special: false, just: "",
+      key: mkey, srv: true, f: R.f, l: "—", an: "", sp: SP.i, c: SP.c, d: SP.d, u: SP.u, q, need: R.d, local: cart.head.local || "", preco: parseFloat(it.preco), xobs2: it.xobs2.trim(), special: false, just: needJust ? it.just.trim() : "",
     };
     addToCart(snap, `Serviço incluído (${cart.items.length + 1} na SC).`, "Serviço atualizado.");
   };
@@ -182,7 +184,7 @@ function Inner({ model }: { model: Model }) {
   let out: React.ReactNode;
   if (srv) {
     if (!R.f || !SP) {
-      out = <div className="panel box"><h3>SC de serviço</h3><p className="empty" style={{ margin: 0 }}>Escolha a filial e o serviço. Serviços (B1_TIPO = SV) não passam pela análise de estoque: não há saldo, consumo nem necessidade prevista.</p></div>;
+      out = <div className="panel box"><h3>SC de serviço</h3><p className="empty" style={{ margin: 0 }}>Escolha a filial e o serviço. Serviços não passam pela análise de estoque: não há saldo, consumo nem necessidade prevista.</p></div>;
     } else {
       const lp = D.lps[SP.i];
       out = (
@@ -233,8 +235,8 @@ function Inner({ model }: { model: Model }) {
     }
     const hints: string[] = [];
     if (scsSame.length) hints.push(`Já existe SC aprovada sem pedido neste almoxarifado: ${scsSame.map((s) => s[0] + " – " + s[2] + "-" + s[3] + " (" + fmt(s[4]) + " " + P.u + ")").join("; ")}. Complemente ou acompanhe essa SC.`);
-    if (row.saldo > 0) hints.push(`Há ${fmt(row.saldo)} ${P.u} neste almoxarifado. Para uso imediato, faça uma solicitação ao armazém (MATA105) em vez de comprar.`);
-    if (x.othDisp > 0) hints.push(`Os outros armazéns da filial têm ${fmt(x.othDisp)} ${P.u} acima do próprio máximo (${x.oth.filter((o) => o.disp > 0).map((o) => "arm. " + o.a.l + ": " + fmt(o.disp)).join(", ")}). Considere transferência (MATA261).`);
+    if (row.saldo > 0) hints.push(`Há ${fmt(row.saldo)} ${P.u} neste almoxarifado. Para uso imediato, faça uma solicitação ao armazém em vez de comprar.`);
+    if (x.othDisp > 0) hints.push(`Os outros armazéns da filial têm ${fmt(x.othDisp)} ${P.u} acima do próprio máximo (${x.oth.filter((o) => o.disp > 0).map((o) => "arm. " + o.a.l + ": " + fmt(o.disp)).join(", ")}). Considere transferência.`);
     const m = memo(x, S);
     const consNote = x.cmm > 0 ? "" : cF > 0 ? `Sem recebimento neste armazém em ${mes(S.win)}${lastA ? ` (o último foi ${lastA[1]}, em ${dbr(lastA[0])})` : ""}; a filial ${A.f} recebeu o item em outro armazém.`
       : cP > 0 ? `Sem recebimento na filial ${A.f} em ${mes(S.win)}; houve recebimento só em outras filiais.` : "Sem recebimento deste item na janela.";
@@ -262,7 +264,7 @@ function Inner({ model }: { model: Model }) {
           <div className="ruler"><Ruler saldo={row.saldo} oth={x.othDisp} pc={S.abat ? x.pc : 0} sc={S.abat ? x.sc : 0} pp={x.pp} mx={x.mx} q={q} /><Legend /></div>
           <div className="grid2" style={{ marginTop: 10 }}>
             <dl className="kv">
-              <dt>Saldo neste almoxarifado (B2_QATU)</dt><dd>{fmt(row.saldo)} {P.u}</dd>
+              <dt>Saldo neste almoxarifado</dt><dd>{fmt(row.saldo)} {P.u}</dd>
               <dt>Saldo nos outros armazéns da filial</dt><dd>{fmt(x.othSaldo)}</dd>
               <dt>Disponível para transferência</dt><dd>{fmt(x.othDisp)}</dd>
               <dt>PCs aprovados a caminho</dt><dd>{fmt(x.pc)}</dd>
@@ -293,9 +295,11 @@ function Inner({ model }: { model: Model }) {
               <label className="fld wide"><Lab l="Observação do item" c="C1_XOBS2" />
                 <textarea data-k="xobs2" value={it.xobs2} onChange={(e) => setItField("xobs2", e.target.value)} placeholder="Especificação, marca de referência, embalagem, instruções de entrega" />
               </label>
-              {special && (
-                <label className="fld wide"><Lab l="Justificativa para aprovação especial" c="C1_XJUSTIF" req />
-                  <textarea data-k="just" required aria-required="true" aria-invalid={invalid.has("just") ? true : undefined} value={it.just} onChange={(e) => setItField("just", e.target.value)} placeholder="Por que comprar acima da necessidade prevista? Ex.: parada programada, OS nº, consumo extra previsto" />
+              {(special || needJust) && (
+                <label className="fld wide"><Lab l={special ? "Justificativa para aprovação especial" : "Justificativa"} c="C1_XJUSTIF" req />
+                  <textarea data-k="just" required aria-required="true" aria-invalid={invalid.has("just") ? true : undefined} value={it.just} onChange={(e) => setItField("just", e.target.value)}
+                    placeholder={special ? "Por que comprar acima da necessidade prevista? Ex.: parada programada, OS nº, consumo extra previsto" : "Por que esta compra é " + (isEmergencial(cart.head.dem) ? "emergencial" : "direta") + "? Ex.: parada não programada, OS nº, fornecedor exclusivo"} />
+                  {needJust && <small className="note">Obrigatória por causa da {justMotivo}.</small>}
                 </label>
               )}
             </div>
@@ -345,7 +349,7 @@ function Inner({ model }: { model: Model }) {
             </select>
           </label>
           {!srv && (
-            <label className="fld"><span>Almoxarifado (B2_LOCAL)</span>
+            <label className="fld"><span>Almoxarifado</span>
               <select value={R.a ?? ""} onChange={(e) => setR((r) => ({ ...r, a: +e.target.value }))}>
                 {model.ALM.filter((a) => a.f === R.f).length ? model.ALM.filter((a) => a.f === R.f).map((a) => <option key={a.i} value={a.i}>{a.l + (a.n ? " – " + a.n : "")}</option>) : <option value="">—</option>}
               </select>
@@ -354,7 +358,7 @@ function Inner({ model }: { model: Model }) {
           <HeadForm invalid={invalid} clear={clear} />
           <div style={{ borderTop: "1px solid var(--line)" }} />
           <div className="fld ac">
-            <label htmlFor="rp" style={{ fontSize: 13, color: "var(--ink2)" }}>{srv ? "Serviço (B1_COD, tipo SV)" : "Material (B1_COD)"}</label>
+            <label htmlFor="rp" style={{ fontSize: 13, color: "var(--ink2)" }}>{srv ? "Serviço" : "Material"}</label>
             <input id="rp" ref={pRef} type="search" autoComplete="off" value={ptext} aria-autocomplete="list" aria-controls="rplist"
               placeholder={srv ? "Digite código ou descrição do serviço" : "Digite código ou descrição do material"}
               onChange={(e) => search(e.target.value)}
@@ -376,10 +380,10 @@ function Inner({ model }: { model: Model }) {
             )}
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            <label className="fld" style={{ flex: 1 }}><span>Quantidade a comprar (C1_QUANT)</span>
+            <label className="fld" style={{ flex: 1 }}><span>Quantidade a comprar</span>
               <input id="rq" type="number" min="0" step="any" inputMode="decimal" value={R.q} onChange={(e) => setR((r) => ({ ...r, q: e.target.value }))} />
             </label>
-            <label className="fld" style={{ flex: 1 }}><span>Data de necessidade (C1_DATPRF)</span>
+            <label className="fld" style={{ flex: 1 }}><span>Data de necessidade</span>
               <input type="date" value={R.d} onChange={(e) => setR((r) => ({ ...r, d: e.target.value }))} />
             </label>
           </div>

@@ -7,7 +7,7 @@ import { fmtCNPJ } from "@/lib/format";
 import { curZ, headLabel, isDireta, optLabel, optsFor, padZ, resolveZ, type OptKind } from "@/lib/sc";
 
 export const Lab = ({ l, c, req }: { l: string; c: string; req?: boolean }) => (
-  <span>{l} <span className="note">({c})</span>{req ? <> <b className="reqmark" aria-hidden="true">*</b></> : null}</span>
+  <span title={c}>{l}{req ? <> <b className="reqmark" aria-hidden="true">*</b></> : null}</span>
 );
 
 /** Campos da SC que valem para todos os itens (formulário à esquerda). */
@@ -40,7 +40,10 @@ export function HeadForm({ invalid, clear }: { invalid: Set<string>; clear: (k: 
   const z = curZ(model, cart, f);
   const dup = z ? (model.zzfByCode.get(z.c) || []).length > 1 : false;
   const ccCode = String(optLabel(model, "cc", f, h.cc)).split(" ")[0];
-  const sug = model.ZZF.filter((x) => x.f === f)
+  const locaisF = model.ZZF.filter((x) => x.f === f);
+  const semLocaisF = locaisF.length === 0;
+  const outraF = h.local && !z ? ((model.zzfByCode.get(padZ(h.local)) || [])[0]?.f || "") : "";
+  const sug = locaisF
     .map((x) => ({ x, s: (h.pj && x.pj === h.pj ? 2 : 0) + (h.cc && x.cc === ccCode ? 1 : 0) }))
     .sort((a, b) => b.s - a.s).slice(0, 4);
 
@@ -85,14 +88,15 @@ export function HeadForm({ invalid, clear }: { invalid: Set<string>; clear: (k: 
         <input data-hf="local" aria-label="Local de entrega, código ZZF" list="zzflist" autoComplete="off" required aria-required="true" aria-invalid={inv("local")} inputMode="numeric" placeholder="Ex.: 003"
           value={zin} onChange={(e) => setZin(e.target.value)} onBlur={(e) => commitLocal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commitLocal(zin); }} />
         <div>
-          {!h.local ? <small className="note">Digite o código (coluna ZZF_REF) ou escolha uma sugestão.</small>
-            : !z ? <small className="flag">Código não encontrado na tabela de locais de entrega (ZZF).</small>
+          {semLocaisF && <small className="flag">A filial {f} não tem locais de entrega na ZZF; todos os locais estão liberados.</small>}
+          {!h.local ? <small className="note">Digite o código ou escolha uma sugestão.</small>
+            : !z ? <small className="flag">{outraF ? `O código ${padZ(h.local)} pertence à filial ${outraF}, não à filial ${f}.` : `Código não encontrado entre os locais de entrega da filial ${f}.`}</small>
             : (
               <div className="zzf">
                 <b>{z.c} – {z.desc}</b>
                 <span>CNPJ: {fmtCNPJ(z.cnpj)}</span>
                 <span>Endereço: {z.end || "—"}</span>
-                {dup && <span className="flag">Código {z.c} aparece mais de uma vez na ZZF; usado o registro da filial {z.f || "—"}.</span>}
+                {dup && <span className="flag">Código {z.c} aparece em mais de uma filial; usado o registro da filial {z.f || "—"}.</span>}
               </div>
             )}
         </div>
@@ -103,7 +107,7 @@ export function HeadForm({ invalid, clear }: { invalid: Set<string>; clear: (k: 
         )}
       </div>
       <datalist id="fornlist">{model.FORN.map((x) => <option key={x.k} value={x.k}>{x.n}{x.cnpj ? " – CNPJ " + x.cnpj : ""}</option>)}</datalist>
-      <datalist id="zzflist">{model.ZZF.map((x) => <option key={x.i} value={x.c}>{x.desc}{x.f ? " (filial " + x.f + ")" : ""}</option>)}</datalist>
+      <datalist id="zzflist">{(semLocaisF ? model.ZZF : locaisF).map((x) => <option key={x.i} value={x.c}>{x.desc}</option>)}</datalist>
     </div>
   );
 }

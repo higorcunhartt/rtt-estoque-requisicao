@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useApp } from "./AppProvider";
 import { Lab } from "./HeadForm";
 import { brl2, fmt, fmt0, fmtSize } from "@/lib/format";
-import { HF, headLabel, headMissing, isDireta } from "@/lib/sc";
+import { HF, headLabel, headMissing, isDireta, itensSemJust } from "@/lib/sc";
 import { buildPdf, loadLogo } from "@/lib/pdf";
 import { saveBlob } from "@/lib/download";
 import { EMPTY_CART, type Att } from "@/lib/cart";
@@ -60,10 +60,15 @@ export function CartPanel({ invalid, markInvalid }: { invalid: Set<string>; mark
     const hm = headMissing(model, cart, R.f);
     const miss: [string, string, string][] = [];
     if (String(h.xobs1 || "").trim().length < 10) miss.push(["xobs1", "Motivo da SC", "C1_XOBS1"]);
-    for (const [k, l] of hm) miss.push([k, l.replace(/ \(.*\)$/, ""), l.match(/\((.*)\)$/)?.[1] || ""]);
+    for (const [k, l] of hm) miss.push([k, l, ""]);
     markInvalid(miss.map((m) => m[0]));
+    const semJust = itensSemJust(cart);
+    if (!miss.length && semJust.length) {
+      setErr(`Demanda emergencial ou modalidade direta exige justificativa em cada item. Faltam: ${semJust.map((z) => z.c).join(", ")}. Edite esses itens e preencha a justificativa.`);
+      return;
+    }
     if (miss.length) {
-      setErr(`Preencha os dados da SC: ${miss.map((m) => m[1] + (m[2] ? " (" + m[2] + ")" : "")).join(", ")}.${miss.some((m) => m[0] === "xobs1") ? " O motivo precisa ter ao menos 10 caracteres." : ""}`);
+      setErr(`Preencha os dados da SC: ${miss.map((m) => m[1]).join(", ")}.${miss.some((m) => m[0] === "xobs1") ? " O motivo precisa ter ao menos 10 caracteres." : ""}`);
       return;
     }
     setErr(""); setBusy(true);
@@ -132,9 +137,9 @@ export function CartPanel({ invalid, markInvalid }: { invalid: Set<string>; mark
         </label>
       </div>
       <dl className="kv" style={{ marginTop: 12, maxWidth: 760 }}>
-        {HF.filter(([k]) => k !== "forn" || isDireta(h.mod)).map(([k, l, c]) => (
+        {HF.filter(([k]) => k !== "forn" || isDireta(h.mod)).map(([k, l]) => (
           <div key={k} style={{ display: "contents" }}>
-            <dt>{l} <span className="note">({c})</span></dt>
+            <dt>{l}</dt>
             <dd style={{ textAlign: "right" }}>{h[k] ? hf(k) : <span className="flag">não informado</span>}</dd>
           </div>
         ))}

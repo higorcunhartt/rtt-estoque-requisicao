@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONSULTAS, COLUNAS, consultasToSpec, linhasDaConsulta, type NomeConsulta } from "../lib/etl/index.ts";
+import { CONSULTAS, COLUNAS, consultasToSpec, linhasDaConsulta, nomesDeFiliais, type NomeConsulta } from "../lib/etl/index.ts";
 import { internalToken, authorizedInternal } from "../lib/auth.ts";
 
 type Obj = Record<string, unknown>;
@@ -26,7 +26,7 @@ function cenario() {
     (i) => ({ B1_COD: `F${i}`, B1_DESC: "x", B1_TIPO: "ME", B1_UM: "UN", B1_GRUPO: "G1", B1_MSBLQL: "2", BM_XMVEST: "S" }));
   const sb2 = enchida("sb2", [linha("sb2", { B2_FILIAL: "01001", B2_LOCAL: "0101", ARMAZEM: "Armazem 1", B2_COD: "P1", B2_QATU: 5, B2_VATU1: 50, B2_CM1: 10 })],
     (i) => ({ B2_FILIAL: "01001", B2_LOCAL: "0101", ARMAZEM: "Armazem 1", B2_COD: `F${i}`, B2_QATU: 1, B2_VATU1: 1, B2_CM1: 1 }));
-  const nnr = enchida("nnr", [linha("nnr", { NNR_FILIAL: "01001", NNR_CODIGO: "0197", NNR_DESCRI: "ARM DE BRINDES   " })],
+  const nnr = enchida("nnr", [linha("nnr", { NNR_FILIAL: "01001", NNR_CODIGO: "0197", NNR_DESCRI: "ARM DE BRINDES   " }), linha("nnr", { NNR_FILIAL: "01001", NNR_CODIGO: "0101", NNR_DESCRI: "Armazem 1" })],
     (i) => ({ NNR_FILIAL: "09999", NNR_CODIGO: `${i}`, NNR_DESCRI: "x" }));
   const sc1 = enchida("sc1", [], (i) => ({ C1_FILIAL: "01001", C1_NUM: String(i), C1_EMISSAO: ISO("2026-05-01"), C1_ITEM: "0001", C1_PRODUTO: "F1", C1_APROV: "L", QTD_PENDENTE_RESIDUADA: 0 }));
   // PC de 10 unidades, todas entregues: NF de 6 em março/2026; as outras 4 caem na data de entrega prevista (abril/2026).
@@ -77,7 +77,7 @@ test("consumo: NF no mês da digitação e o restante na entrega prevista", () =
   assert.equal(spec.locais_entrega[0].local, "Local 1");
 });
 
-test("armazém que só existe no pedido ganha o nome do cadastro, pela filial", () => {
+test("só entra armazém cadastrado na filial, com o nome do cadastro", () => {
   const c = cenario();
   const po = (filial: string) => linha("sc7", { filial, fil_fat_ent: filial, dt_emissao: ISO("2026-05-01"), dt_entrega: ISO("2026-05-05"), numero_pc: `8${filial}`, item: "0001", produto: "P1", quantidade: 1, qtd_entregue: 1, armazem: "0197", controle_ap: "L" });
   c.sc7.push(po("01001"), po("03001"));
@@ -86,9 +86,18 @@ test("armazém que só existe no pedido ganha o nome do cadastro, pela filial", 
   const arm = consultasToSpec(linhas, { base: "2026-12-01" }).armazens;
   const nome = (f: string, l: string) => arm.find((a) => a.filial === f && a.local === l)?.nome;
   assert.equal(nome("01001", "0197"), "ARM DE BRINDES");
-  assert.equal(nome("03001", "0197"), ""); // sem cadastro nessa filial: não copia de outra
+  assert.equal(nome("03001", "0197"), undefined); // sem cadastro nessa filial: não entra
   assert.equal(nome("01001", "0101"), "Armazem 1");
   assert.equal(arm.some((a) => a.filial === "09999"), false); // o cadastro só dá nome, não cria armazém
+});
+
+test("nome da filial vem da sb2 e chega ao spec", () => {
+  const nomes = nomesDeFiliais([{ B2_FILIAL: "01001 ", NOME_FILIAL: "RTT-MATRIZ   " }, { B2_FILIAL: "01002" }]);
+  assert.deepEqual(nomes, { "01001": "RTT-MATRIZ" });
+  const c = cenario();
+  const linhas = {} as Record<NomeConsulta, ReturnType<typeof linhasDaConsulta>>;
+  for (const n of Object.keys(c) as NomeConsulta[]) linhas[n] = linhasDaConsulta(n, c[n]);
+  assert.deepEqual(consultasToSpec(linhas, { base: "2026-12-01", filiais: nomes }).filiais, nomes);
 });
 
 test("token interno: derivado do JWT_SECRET e aceito só quando confere", () => {

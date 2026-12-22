@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import type { Dataset } from "./types";
-import { assemble, consultasToSpec, CONSULTAS, linhasDaConsulta, NOMES_CONSULTAS, validateSpec, type NomeConsulta, type SpecDados } from "./etl";
+import { assemble, consultasToSpec, CONSULTAS, linhasDaConsulta, nomesDeFiliais, NOMES_CONSULTAS, validateSpec, type NomeConsulta, type SpecDados } from "./etl";
 import type { Cel } from "./etl/xlsx-lite";
 import { readStatus, writeDatasetText, writeStatus, type StatusFull } from "./store";
 
@@ -91,15 +91,18 @@ async function buscarConsulta(nome: NomeConsulta): Promise<unknown> {
 export async function montarDasConsultas(etapa: (msg: string) => Promise<void>): Promise<{ ds: Dataset; detalhe: string }> {
   const linhas = {} as Record<NomeConsulta, Cel[][]>;
   const contagem: string[] = [];
+  let filiais: Record<string, string> = {};
   let i = 0;
   for (const nome of NOMES_CONSULTAS) {
     i++;
     await etapa(`Buscando a consulta ${nome} (${i} de ${NOMES_CONSULTAS.length})…`);
-    linhas[nome] = linhasDaConsulta(nome, await buscarConsulta(nome));
+    const json = await buscarConsulta(nome);
+    if (nome === "sb2") filiais = nomesDeFiliais(json);
+    linhas[nome] = linhasDaConsulta(nome, json);
     contagem.push(`${nome} ${linhas[nome].length}`);
   }
   await etapa("Calculando consumo, lead time e necessidades…");
-  const ds = normalizeSource(consultasToSpec(linhas, { base: hojeBrasil() }));
+  const ds = normalizeSource(consultasToSpec(linhas, { base: hojeBrasil(), filiais }));
   if (ds.rows.length < 100) throw new Error(`O resultado ficou com só ${ds.rows.length} linhas de estoque. Por segurança, não atualizei os dados.`);
   return { ds, detalhe: `n8n: ${contagem.join(", ")} linhas` };
 }

@@ -17,6 +17,8 @@ export interface OpcoesExcel {
   base?: string;
   /** Recebe mensagens de progresso (ex.: console.log). */
   progresso?: (msg: string) => void;
+  /** Código da filial -> nome (coluna NOME_FILIAL da consulta sb2). */
+  filiais?: Record<string, string>;
 }
 
 const s = (v: Cel): string => (v == null ? "" : String(v).trim());
@@ -230,10 +232,16 @@ export function tabelasToSpec(t: Tabelas, opts: OpcoesExcel = {}): SpecDados {
     const k = c.filial + "|" + c.local;
     if (!nomesArm.has(k)) nomesArm.set(k, "");
   }
-  // Quem só aparece nos pedidos não tem nome no arquivo de custo: busca no cadastro de armazéns, pela mesma filial.
-  for (const r of t.nnr) {
-    const k = s(r[0]) + "|" + s(r[1]);
-    if (nomesArm.get(k) === "") nomesArm.set(k, s(r[2]));
+  // Com o cadastro de armazéns (consulta nnr), só vale o que está cadastrado na própria filial: a pessoa não pode abrir SC
+  // num armazém que só existe por causa de um pedido lançado errado. O consumo continua somando no total da filial.
+  // No Excel não há cadastro, então fica tudo o que apareceu.
+  if (t.nnr.length) {
+    const cadastro = new Map(t.nnr.map((r) => [s(r[0]) + "|" + s(r[1]), s(r[2])]));
+    for (const [k, nome] of nomesArm) {
+      const oficial = cadastro.get(k);
+      if (oficial === undefined) nomesArm.delete(k);
+      else if (!nome) nomesArm.set(k, oficial);
+    }
   }
   const armazens: SpecArmazem[] = [...nomesArm.entries()]
     .map(([k, nome]) => { const [filial, local] = k.split("|"); return { filial, local, nome }; })
@@ -349,6 +357,7 @@ export function tabelasToSpec(t: Tabelas, opts: OpcoesExcel = {}): SpecDados {
     projeto_locais: [...projLocais.values()],
     centros_custo_filial: [...ccs.values()],
     fornecedores, locais_entrega,
+    filiais: opts.filiais ?? {},
     dominios: { finalidades: ordFreq(freq.fin), modalidades: ordFreq(freq.mod), demandas: ordFreq(freq.dem) },
   };
 }

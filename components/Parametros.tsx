@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "./AppProvider";
 import { Bars, Legend, Ruler } from "./Charts";
 import { MemoTable, PcTable, ScTable } from "./Tables";
-import { PRIO, ST, almLabel, type Calc, type StKey } from "@/lib/calc";
+import { PRIO, ST, almLabel, filialLabel, type Calc, type StKey } from "@/lib/calc";
 import { brl, fmt, fmt0, mes, isoDate } from "@/lib/format";
 import { saveBlob } from "@/lib/download";
 
@@ -131,7 +131,7 @@ export function Parametros() {
         <label className="fld"><span>Filial</span>
           <select value={F.f} onChange={(e) => { setF((o) => ({ ...o, f: e.target.value, a: "" })); setPg(0); }}>
             <option value="">Todas do projeto</option>
-            {prjFiliais.map((f) => <option key={f}>{f}</option>)}
+            {prjFiliais.map((f) => <option key={f} value={f}>{filialLabel(model, f)}</option>)}
           </select>
         </label>
         <label className="fld"><span>Almoxarifado</span>

@@ -71,6 +71,7 @@ export function buildModel(D: Dataset) {
   return { D, N, BASE, ALM, PROD, ROWS, rowsByProd, rowAt, pcSum, scSum, FILIAIS, PRJ, prjBy, FORN, fornBy, ZZF, zzfByCode, SERV, grpUsed };
 }
 
+export const filialLabel = (m: Model, f: string) => (m.D.filiais?.[f] ? `${f} – ${m.D.filiais[f]}` : f);
 export const almLabel = (a: AlmX) => `${a.f} / ${a.l}${a.n ? " – " + a.n : ""}`;
 export const days = (m: Model, s: string) => Math.round((+new Date(s + "T12:00:00") - +m.BASE) / 864e5);
 

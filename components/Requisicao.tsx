@@ -7,7 +7,7 @@ import { Legend, Ruler } from "./Charts";
 import { PcTable, ScTable } from "./Tables";
 import { AttBox, CartPanel } from "./CartPanel";
 import { HeadForm, Lab } from "./HeadForm";
-import { almLabel, calc, esLabel, memo, policyText, type Calc, type Model } from "@/lib/calc";
+import { almLabel, filialLabel, calc, esLabel, memo, policyText, type Calc, type Model } from "@/lib/calc";
 import type { CartItem } from "@/lib/cart";
 import { brl2, dbr, fmt, fmt0, isoDate, mes } from "@/lib/format";
 import { exigeJust, headMissing, isDireta, isEmergencial, JUST_MIN } from "@/lib/sc";
@@ -345,7 +345,7 @@ function Inner({ model }: { model: Model }) {
           <label className="fld"><span>Filial</span>
             <select value={R.f} onChange={(e) => setR((r) => ({ ...r, f: e.target.value, a: null }))}>
               <option value="">Escolha a filial</option>
-              {model.FILIAIS.map((f) => <option key={f}>{f}</option>)}
+              {model.FILIAIS.map((f) => <option key={f} value={f}>{filialLabel(model, f)}</option>)}
             </select>
           </label>
           {!srv && (

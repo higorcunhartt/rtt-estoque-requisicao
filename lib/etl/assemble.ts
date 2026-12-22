@@ -216,5 +216,6 @@ export function assemble(spec: SpecDados, opts: OpcoesAssemble = {}): Dataset {
     fins: spec.dominios.finalidades, mods: spec.dominios.modalidades, dems: spec.dominios.demandas,
     serv: spec.servicos.map((s) => [s.cod, s.descricao, s.um, s.grupo]),
     lps, proj, forn, zzf,
+    filiais: spec.filiais ?? {},
   };
 }

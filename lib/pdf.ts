@@ -1,5 +1,5 @@
 import type { Model } from "./calc";
-import { days } from "./calc";
+import { days, filialLabel } from "./calc";
 import type { Att, Cart } from "./cart";
 import { brl2, dbr, fmtCNPJ, fmtSize, nf, nf0 } from "./format";
 import { headLabel, isDireta, curZ, optLabel, prjName } from "./sc";
@@ -45,7 +45,7 @@ export async function buildPdf(o: { model: Model; cart: Cart; atts: Att[]; num: 
     doc.setTextColor(255, 255, 255); doc.setFontSize(9.5); doc.text("APROVAÇÃO ESPECIAL", W - 37, 12.8, { align: "center" });
   }
   doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GR);
-  doc.text(T(`Filial ${f}   |   Número provisório ${num}   |   Emitido em ${at}   |   Dados do Protheus de ${baseStr}`), tx, 20);
+  doc.text(T(`Filial ${filialLabel(o.model, f)}   |   Número provisório ${num}   |   Emitido em ${at}   |   Dados do Protheus de ${baseStr}`), tx, 20);
   let y = 25;
   const nSrv = items.filter((z) => z.srv).length;
   const kp: [string, string][] = [

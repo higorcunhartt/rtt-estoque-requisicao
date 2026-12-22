@@ -64,6 +64,8 @@ export interface SpecDados {
   centros_custo_filial: SpecCentroCusto[];
   fornecedores: SpecFornecedor[];
   locais_entrega: SpecLocalEntrega[];
+  /** Código da filial -> nome; opcional. */
+  filiais?: Record<string, string>;
   dominios: SpecDominios;
 }
 

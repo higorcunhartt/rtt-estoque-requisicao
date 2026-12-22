@@ -4,7 +4,7 @@ import type { Dataset } from "../types";
 
 export * from "./spec";
 export { excelToSpec, tabelasToSpec, janelaMeses, COLUNAS } from "./excel";
-export { CONSULTAS, NOMES_CONSULTAS, linhasDaConsulta, consultasToSpec } from "./consultas";
+export { CONSULTAS, NOMES_CONSULTAS, linhasDaConsulta, consultasToSpec, nomesDeFiliais } from "./consultas";
 export type { NomeConsulta } from "./consultas";
 export type { ArquivosExcel, OpcoesExcel } from "./excel";
 export { assemble } from "./assemble";

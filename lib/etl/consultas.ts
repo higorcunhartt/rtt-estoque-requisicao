@@ -80,6 +80,18 @@ export function linhasDaConsulta(nome: NomeConsulta, json: unknown): Cel[][] {
   });
 }
 
+/** A sb2 traz também NOME_FILIAL. É opcional: sem ela a tela mostra só o código. */
+export function nomesDeFiliais(json: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(json)) return out;
+  for (const o of json as Record<string, unknown>[]) {
+    const f = String(o?.B2_FILIAL ?? "").trim();
+    const nome = String(o?.NOME_FILIAL ?? "").replace(/\0/g, "").replace(/\s+/g, " ").trim();
+    if (f && nome) out[f] = nome;
+  }
+  return out;
+}
+
 /** Monta o SpecDados a partir das linhas já convertidas de cada consulta. */
 export function consultasToSpec(linhas: Record<NomeConsulta, Cel[][]>, opts: OpcoesExcel = {}): SpecDados {
   const t = {} as Tabelas;

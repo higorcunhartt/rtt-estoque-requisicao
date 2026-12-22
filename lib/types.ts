@@ -57,6 +57,8 @@ export interface Dataset {
   proj: Projeto[];
   forn: Fornecedor[];
   zzf: Zzf[];
+  /** código da filial -> nome (ausente nos dados antigos e no Excel) */
+  filiais?: Record<string, string>;
 }
 
 export interface Status {

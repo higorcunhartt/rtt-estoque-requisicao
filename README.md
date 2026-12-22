@@ -14,7 +14,7 @@ Há três formas de atualizar, todas pelo botão **Atualizar** no topo da págin
 | Forma | Como funciona |
 |---|---|
 | **Excel** | Selecione os 5 arquivos `.xlsx`. O navegador os processa (Web Worker) e publica o resultado. |
-| **Sistema (Protheus)** | O botão chama `POST /api/atualizar`, que busca as 7 consultas do n8n (`SOURCE_BASE_URL`: `zzf`, `sbm`, `sb1`, `sb2`, `sc1`, `sc7`, `sd1`), recalcula e publica. Roda em função em segundo plano e o painel mostra a etapa. Se qualquer consulta falhar ou vier vazia, nada é publicado e os dados anteriores continuam valendo. |
+| **Sistema (Protheus)** | O botão chama `POST /api/atualizar`, que busca as 8 consultas do n8n (`SOURCE_BASE_URL`: `zzf`, `sbm`, `sb1`, `sb2`, `NNR`, `sc1`, `sc7`, `sd1`), recalcula e publica. Roda em função em segundo plano e o painel mostra a etapa. Se qualquer consulta falhar ou vier vazia, nada é publicado e os dados anteriores continuam valendo. |
 | **Agendada** | `netlify/functions/agendada.mts` dispara a mesma atualização às 08h e 13h (horário de Brasília, todos os dias), logo depois que o espelho do banco atualiza. O cron da Netlify é em UTC: `0 11,16 * * *`. |
 
 O fluxo n8n do consultor também pode **empurrar** os dados: `PUT /api/dados` com o JSON (ou gzip) e o cabeçalho `Authorization: Bearer <ADMIN_TOKEN>`.

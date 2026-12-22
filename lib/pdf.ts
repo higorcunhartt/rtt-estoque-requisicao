@@ -68,12 +68,12 @@ export async function buildPdf(o: { model: Model; cart: Cart; atts: Att[]; num: 
     styles: { fontSize: 9, cellPadding: 1.8, textColor: INK, lineColor: [217, 216, 223] },
     columnStyles: { 0: { fontStyle: "bold", cellWidth: 48, fillColor: [246, 246, 248] }, 2: { fontStyle: "bold", cellWidth: 40, fillColor: [246, 246, 248] } },
     body: [
-      ["Motivo da SC (C1_XOBS1)", { content: T(h.xobs1), colSpan: 3 }],
-      ["Projeto (NOME_PROJETO)", { content: T(prjName(model, h.pj)), colSpan: 3 }],
-      ["Centro de custo (C1_CC)", { content: T(optLabel(model, "cc", f, h.cc)), colSpan: 3 }],
+      ["Motivo da SC", { content: T(h.xobs1), colSpan: 3 }],
+      ["Projeto", { content: T(prjName(model, h.pj)), colSpan: 3 }],
+      ["Centro de custo", { content: T(optLabel(model, "cc", f, h.cc)), colSpan: 3 }],
       ["Finalidade", T(h.fin), "Tipo de demanda", T(h.dem)],
       ["Modalidade", T(h.mod), "Fornecedor", T(isDireta(h.mod) ? hl("forn") : "-")],
-      ["Local de entrega (ZZF)", { content: T(hl("local")), colSpan: 3 }],
+      ["Local de entrega", { content: T(hl("local")), colSpan: 3 }],
       ["CNPJ / endereço de entrega", { content: T(z ? `CNPJ ${fmtCNPJ(z.cnpj)}  |  ${z.end}` : "-"), colSpan: 3 }],
       ["Anexos", { content: atts.length ? T(atts.map((a) => a.name).join("; ")) : "nenhum", colSpan: 3 }],
     ],
@@ -107,10 +107,10 @@ export async function buildPdf(o: { model: Model; cart: Cart; atts: Att[]; num: 
   items.forEach((it, i) => {
     if (it.srv) {
       det.push([{ content: `${i + 1}. ${T(it.c)} - ${T(it.d)}  |  SERVIÇO  |  aprovação normal`, colSpan: 2, styles: { fontStyle: "bold", fillColor: [246, 246, 248], textColor: INK } }]);
-      det.push(["Análise de estoque", "não se aplica: serviço (B1_TIPO = SV)"]);
+      det.push(["Análise de estoque", "não se aplica: serviço"]);
       det.push(["Quantidade", T(`${n(it.q)} ${it.u}`)]);
       det.push(["Local de entrega / orçamento", T(`${hl("local")} / ${m(it.preco)} por ${it.u}, total ${m(it.q * it.preco)}`)]);
-      if (it.xobs2) det.push(["Observação do item (C1_XOBS2)", T(it.xobs2)]);
+      if (it.xobs2) det.push(["Observação do item", T(it.xobs2)]);
       return;
     }
     det.push([{ content: `${i + 1}. ${T(it.c)} - ${T(it.d)}  |  armazém ${it.l}${it.an ? " - " + T(it.an) : ""}  |  ${it.special ? "APROVAÇÃO ESPECIAL" : "aprovação normal"}`, colSpan: 2, styles: { fontStyle: "bold", fillColor: [246, 246, 248], textColor: it.special ? RED : INK } }]);
@@ -123,8 +123,8 @@ export async function buildPdf(o: { model: Model; cart: Cart; atts: Att[]; num: 
     det.push([{ content: "Quantidade a comprar", styles: { fontStyle: "bold", textColor: INK } }, { content: T(`${n(it.q)} ${it.u}` + (it.special ? `  -  ${n(it.exc)} acima da necessidade prevista` : "")), styles: { fontStyle: "bold", textColor: it.special ? RED : INK } }]);
     det.push(["Cobertura atual e outras filiais", T(`cobertura atual ${it.cobAt == null ? "-" : n(it.cobAt) + " meses"}; saldo em outras filiais (não considerado): ${n(it.otherF)}`)]);
     det.push(["Local de entrega / orçamento", T(`${hl("local")} / ${m(it.preco)} por ${it.u}, total ${m(it.q * it.preco)}`)]);
-    if (it.xobs2) det.push(["Observação do item (C1_XOBS2)", T(it.xobs2)]);
-    if (it.just) det.push([{ content: "Justificativa (C1_XJUSTIF)", styles: { textColor: RED } }, T(it.just)]);
+    if (it.xobs2) det.push(["Observação do item", T(it.xobs2)]);
+    if (it.just) det.push([{ content: "Justificativa", styles: { textColor: RED } }, T(it.just)]);
   });
   autoTable(doc, { startY: y, theme: "grid", margin: { left: 12, right: 12 }, styles: { fontSize: 8.2, cellPadding: 1.5, textColor: INK, lineColor: [217, 216, 223] }, columnStyles: { 0: { cellWidth: 56, textColor: GR } }, body: det as never });
 
@@ -150,7 +150,7 @@ export async function buildPdf(o: { model: Model; cart: Cart; atts: Att[]; num: 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(...GR); doc.setFont("helvetica", "normal");
-    doc.text(T("Simulação: nada foi enviado ao Protheus. Ponto de pedido = CMD x lead time + estoque de segurança; necessidade = máximo - posição. Saldo B2_QATU; só SCs e PCs aprovados."), 12, 203);
+    doc.text(T("Simulação: nada foi enviado ao Protheus. Ponto de pedido = CMD x lead time + estoque de segurança; necessidade = máximo - posição. Saldo em estoque; só SCs e PCs aprovados."), 12, 203);
     doc.text(`Página ${i} de ${pages}`, W - 12, 203, { align: "right" });
   }
   return doc.output("blob");

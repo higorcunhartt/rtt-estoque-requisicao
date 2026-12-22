@@ -127,7 +127,7 @@ export function UpdatePanel() {
         <h3>Atualizar do sistema</h3>
         <p className="note" style={{ margin: "0 0 8px" }}>
           {cfg?.sistema
-            ? "Busca agora as 7 consultas do Protheus (espelho do banco), recalcula tudo e publica para todos os usuários. Leva cerca de 1 minuto."
+            ? "Busca agora as 8 consultas do Protheus (espelho do banco), recalcula tudo e publica para todos os usuários. Leva cerca de 1 minuto."
             : "A fonte do sistema ainda não está configurada (variável SOURCE_BASE_URL). Enquanto isso, use o Excel abaixo."}
         </p>
         <button className="btn red" onClick={fromSystem} disabled={!!busy || !cfg?.sistema || !isAdmin}>Atualizar agora do sistema</button>

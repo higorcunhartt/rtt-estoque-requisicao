@@ -8,13 +8,15 @@ import type { Cel } from "./xlsx-lite";
 import { COLUNAS, tabelasToSpec, type OpcoesExcel, type Tabelas } from "./excel";
 import type { SpecDados } from "./spec";
 
-export type NomeConsulta = "zzf" | "sbm" | "sb1" | "sb2" | "sc1" | "sc7" | "sd1";
+export type NomeConsulta = "zzf" | "sbm" | "sb1" | "sb2" | "nnr" | "sc1" | "sc7" | "sd1";
 type TipoData = "serial" | "ymd";
 
 interface Def {
   tabela: keyof Tabelas;
   /** Abaixo disto a consulta é considerada falha (evita publicar dados vazios por engano). */
   minimo: number;
+  /** Endereço no n8n, quando difere do nome (o n8n diferencia maiúsculas de minúsculas). */
+  caminho?: string;
   /** Colunas de data e como o ETL as lê: número serial do Excel ("serial") ou texto AAAAMMDD ("ymd"). */
   datas?: Record<string, TipoData>;
 }
@@ -23,6 +25,7 @@ interface Def {
 export const CONSULTAS: Record<NomeConsulta, Def> = {
   sbm: { tabela: "grp", minimo: 1 },
   zzf: { tabela: "zzf", minimo: 1 },
+  nnr: { tabela: "nnr", minimo: 100, caminho: "NNR" },
   sb2: { tabela: "cus", minimo: 100 },
   sb1: { tabela: "cad", minimo: 100 },
   sd1: { tabela: "mapa", minimo: 100, datas: { "DT EMISSAO PC": "serial", NF_DT_DIGITACAO: "ymd" } },

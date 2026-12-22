@@ -55,6 +55,8 @@ export const COLUNAS = {
   cad: ["B1_COD", "B1_DESC", "B1_TIPO", "B1_UM", "B1_GRUPO", "B1_MSBLQL", "BM_XMVEST"],
   /** CustoEstoque (consulta sb2) */
   cus: ["B2_FILIAL", "B2_LOCAL", "ARMAZEM", "B2_COD", "B2_QATU", "B2_VATU1", "B2_CM1"],
+  /** Cadastro de armazéns (consulta nnr): só as consultas trazem; no Excel fica vazia. */
+  nnr: ["NNR_FILIAL", "NNR_CODIGO", "NNR_DESCRI"],
   /** SCs (consulta sc1) */
   sc: [
     "C1_FILIAL", "C1_NUM", "C1_EMISSAO", "C1_ITEM", "C1_PRODUTO", "C1_DATPRF", "C1_LOCAL", "C1_CC", "NOME_CENTRO_CUSTO",
@@ -89,7 +91,7 @@ export function excelToSpec(files: ArquivosExcel, opts: OpcoesExcel = {}): SpecD
   log("Lendo MAPA_PEDIDO_COMPRA...");
   const mapa = lerTabela(files.mapa, { aba: "sheet1", colunas: [...COLUNAS.mapa] }).linhas;
   const zzf = lerTabela(files.zzf, { colunas: [...COLUNAS.zzf] }).linhas;
-  return tabelasToSpec({ grp, cad, cus, sc, ped, mapa, zzf }, opts);
+  return tabelasToSpec({ grp, cad, cus, nnr: [], sc, ped, mapa, zzf }, opts);
 }
 
 /** ETL comum (Excel e consultas): tabelas -> SpecDados. */
@@ -227,6 +229,11 @@ export function tabelasToSpec(t: Tabelas, opts: OpcoesExcel = {}): SpecDados {
     if (c.local === "0000") continue;
     const k = c.filial + "|" + c.local;
     if (!nomesArm.has(k)) nomesArm.set(k, "");
+  }
+  // Quem só aparece nos pedidos não tem nome no arquivo de custo: busca no cadastro de armazéns, pela mesma filial.
+  for (const r of t.nnr) {
+    const k = s(r[0]) + "|" + s(r[1]);
+    if (nomesArm.get(k) === "") nomesArm.set(k, s(r[2]));
   }
   const armazens: SpecArmazem[] = [...nomesArm.entries()]
     .map(([k, nome]) => { const [filial, local] = k.split("|"); return { filial, local, nome }; })

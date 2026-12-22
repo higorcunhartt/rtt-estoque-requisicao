@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import type { Dataset } from "./types";
-import { assemble, consultasToSpec, linhasDaConsulta, NOMES_CONSULTAS, validateSpec, type NomeConsulta, type SpecDados } from "./etl";
+import { assemble, consultasToSpec, CONSULTAS, linhasDaConsulta, NOMES_CONSULTAS, validateSpec, type NomeConsulta, type SpecDados } from "./etl";
 import type { Cel } from "./etl/xlsx-lite";
 import { readStatus, writeDatasetText, writeStatus, type StatusFull } from "./store";
 
@@ -30,7 +30,7 @@ export async function saveDataset(ds: Dataset, origem: StatusFull["origem"], det
   return st;
 }
 
-/** Fonte preferida: as 7 consultas do n8n (SOURCE_BASE_URL). Alternativa antiga: um único JSON pronto (SOURCE_URL). */
+/** Fonte preferida: as 8 consultas do n8n (SOURCE_BASE_URL). Alternativa antiga: um único JSON pronto (SOURCE_URL). */
 export const consultasConfiguradas = () => !!process.env.SOURCE_BASE_URL;
 export const sourceConfigured = () => consultasConfiguradas() || !!process.env.SOURCE_URL;
 
@@ -62,7 +62,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Busca uma consulta; tenta de novo uma vez se a rede ou o servidor falharem. */
 async function buscarConsulta(nome: NomeConsulta): Promise<unknown> {
-  const url = `${process.env.SOURCE_BASE_URL!.replace(/\/+$/, "")}/${nome}`;
+  const url = `${process.env.SOURCE_BASE_URL!.replace(/\/+$/, "")}/${CONSULTAS[nome].caminho ?? nome}`;
   let ultimo = "";
   for (let tentativa = 1; tentativa <= 2; tentativa++) {
     try {
@@ -85,7 +85,7 @@ async function buscarConsulta(nome: NomeConsulta): Promise<unknown> {
 }
 
 /**
- * Busca as 7 consultas, uma de cada vez (a memória da função é limitada: cada JSON é convertido e descartado antes do próximo)
+ * Busca as 8 consultas, uma de cada vez (a memória da função é limitada: cada JSON é convertido e descartado antes do próximo)
  * e monta o dataset.
  */
 export async function montarDasConsultas(etapa: (msg: string) => Promise<void>): Promise<{ ds: Dataset; detalhe: string }> {

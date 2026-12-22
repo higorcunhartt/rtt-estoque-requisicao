@@ -26,6 +26,8 @@ function cenario() {
     (i) => ({ B1_COD: `F${i}`, B1_DESC: "x", B1_TIPO: "ME", B1_UM: "UN", B1_GRUPO: "G1", B1_MSBLQL: "2", BM_XMVEST: "S" }));
   const sb2 = enchida("sb2", [linha("sb2", { B2_FILIAL: "01001", B2_LOCAL: "0101", ARMAZEM: "Armazem 1", B2_COD: "P1", B2_QATU: 5, B2_VATU1: 50, B2_CM1: 10 })],
     (i) => ({ B2_FILIAL: "01001", B2_LOCAL: "0101", ARMAZEM: "Armazem 1", B2_COD: `F${i}`, B2_QATU: 1, B2_VATU1: 1, B2_CM1: 1 }));
+  const nnr = enchida("nnr", [linha("nnr", { NNR_FILIAL: "01001", NNR_CODIGO: "0197", NNR_DESCRI: "ARM DE BRINDES   " })],
+    (i) => ({ NNR_FILIAL: "09999", NNR_CODIGO: `${i}`, NNR_DESCRI: "x" }));
   const sc1 = enchida("sc1", [], (i) => ({ C1_FILIAL: "01001", C1_NUM: String(i), C1_EMISSAO: ISO("2026-05-01"), C1_ITEM: "0001", C1_PRODUTO: "F1", C1_APROV: "L", QTD_PENDENTE_RESIDUADA: 0 }));
   // PC de 10 unidades, todas entregues: NF de 6 em março/2026; as outras 4 caem na data de entrega prevista (abril/2026).
   const sc7 = enchida("sc7", [linha("sc7", {
@@ -36,7 +38,7 @@ function cenario() {
     FILIAL_ENTREGA: "01001", "PC NUM": "000001", ITEM_NUM_NO_PEDIDO: "0001", ITEM_COD_PRD: "P1", "DT EMISSAO PC": ISO("2026-02-01"),
     NF: "123 ", NF_DT_DIGITACAO: ISO("2026-03-10"), NF_ITM_QTD: 6,
   })], (i) => ({ FILIAL_ENTREGA: "01001", "PC NUM": `8${i}`, ITEM_NUM_NO_PEDIDO: "0001", ITEM_COD_PRD: "F1", "DT EMISSAO PC": ISO("2026-05-01"), NF: `N${i}`, NF_DT_DIGITACAO: ISO("2026-05-02"), NF_ITM_QTD: 1 }));
-  return { sbm, zzf, sb1, sb2, sc1, sc7, sd1 } as Record<NomeConsulta, Obj[]>;
+  return { sbm, zzf, sb1, sb2, nnr, sc1, sc7, sd1 } as Record<NomeConsulta, Obj[]>;
 }
 
 test("converte datas, limpa texto e respeita a ordem das colunas", () => {
@@ -73,6 +75,20 @@ test("consumo: NF no mês da digitação e o restante na entrega prevista", () =
   assert.equal(spec.meta.meses.at(-1), "2026-11");
   assert.equal(spec.locais_entrega[0].descricao, "Rua A");
   assert.equal(spec.locais_entrega[0].local, "Local 1");
+});
+
+test("armazém que só existe no pedido ganha o nome do cadastro, pela filial", () => {
+  const c = cenario();
+  const po = (filial: string) => linha("sc7", { filial, fil_fat_ent: filial, dt_emissao: ISO("2026-05-01"), dt_entrega: ISO("2026-05-05"), numero_pc: `8${filial}`, item: "0001", produto: "P1", quantidade: 1, qtd_entregue: 1, armazem: "0197", controle_ap: "L" });
+  c.sc7.push(po("01001"), po("03001"));
+  const linhas = {} as Record<NomeConsulta, ReturnType<typeof linhasDaConsulta>>;
+  for (const n of Object.keys(c) as NomeConsulta[]) linhas[n] = linhasDaConsulta(n, c[n]);
+  const arm = consultasToSpec(linhas, { base: "2026-12-01" }).armazens;
+  const nome = (f: string, l: string) => arm.find((a) => a.filial === f && a.local === l)?.nome;
+  assert.equal(nome("01001", "0197"), "ARM DE BRINDES");
+  assert.equal(nome("03001", "0197"), ""); // sem cadastro nessa filial: não copia de outra
+  assert.equal(nome("01001", "0101"), "Armazem 1");
+  assert.equal(arm.some((a) => a.filial === "09999"), false); // o cadastro só dá nome, não cria armazém
 });
 
 test("token interno: derivado do JWT_SECRET e aceito só quando confere", () => {
